@@ -166,7 +166,7 @@ export function buildWeeklyReport(backup: LifeBackup, date: string, options: Wee
 
   const work=workChecklistReport(sections.workItems,week.dates,created.getTime(),inline);
   lines.push(...work.lines);
-  const training=trainingReport(sections.gymSessions,week.dates,created.getTime(),inline,quote);
+  const training=trainingReport(sections.gymSessions,week.dates,created.getTime(),inline,quote,settings);
   lines.push(...training.lines);
 
   lines.push('## Para conversar y ajustar la próxima semana', '',

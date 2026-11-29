@@ -1,5 +1,6 @@
 /** Original tutorials verified against YouTube's public oEmbed metadata on 2026-10-19.
  * Assisted-machine tutorial added 2026-11-05 from PureGym's official equipment link.
+ * Four-day cycle tutorials added 2026-11-29 from PureGym's official demonstrations.
  * Original plan preserved; videos are external demonstrations, never auto-played.
  */
 export interface TrainingTutorial {
@@ -22,6 +23,31 @@ export const TRAINING_MEDIA: Record<string, TrainingMedia> = {
       title:"How To Use The Assisted Pull Up Machine",channel:"PureGym",
       url:"https://www.youtube.com/watch?v=wFj808u2HWU",thumbnail:"https://i.ytimg.com/vi/wFj808u2HWU/hqdefault.jpg",
       language:"en",languageLabel:"Inglés",illustration:"./training/assisted-pullup.svg",
+    },{
+      id:"assisted-band",label:"Dominadas con bandas",videoId:"JpsiZGnlQ_4",
+      title:"Resistance Band Assisted Pull Up | PureGym",channel:"PureGym",
+      url:"https://www.youtube.com/watch?v=JpsiZGnlQ_4",thumbnail:"https://i.ytimg.com/vi/JpsiZGnlQ_4/hqdefault.jpg",
+      language:"en",languageLabel:"Inglés",illustration:"./training/band-assisted-pullup.svg",
+    }],
+  },
+  "cycle2-chest-supported-row": {
+    exerciseId:"cycle2-chest-supported-row",illustration:"./training/chest-supported-row.svg",
+    posterAlt:"Remo con pecho apoyado en banco inclinado · ilustración orientativa",
+    tutorials:[{
+      id:"chest-supported-dumbbells",label:"Remo con pecho apoyado",videoId:"Nx0TzjgsI-0",
+      title:"Incline Row (Chest Supported Row) | PureGym",channel:"PureGym",
+      url:"https://www.youtube.com/watch?v=Nx0TzjgsI-0",thumbnail:"https://i.ytimg.com/vi/Nx0TzjgsI-0/hqdefault.jpg",
+      language:"en",languageLabel:"Inglés",illustration:"./training/chest-supported-row.svg",
+    }],
+  },
+  "cycle2-bulgarian": {
+    exerciseId:"cycle2-bulgarian",illustration:"./training/bulgarian-supported.svg",
+    posterAlt:"Sentadilla búlgara con pie trasero elevado y apoyo de una mano · ilustración orientativa",
+    tutorials:[{
+      id:"bulgarian-supported",label:"Sentadilla búlgara con apoyo",videoId:"TEXl2b3__S4",
+      title:"Bulgarian Split Squat | PureGym",channel:"PureGym",
+      url:"https://www.youtube.com/watch?v=TEXl2b3__S4",thumbnail:"https://i.ytimg.com/vi/TEXl2b3__S4/hqdefault.jpg",
+      language:"en",languageLabel:"Inglés",illustration:"./training/bulgarian-supported.svg",
     }],
   },
   "d1-e1": {
@@ -43,7 +69,7 @@ export const TRAINING_MEDIA: Record<string, TrainingMedia> = {
       },
       {
         "id": "leg-press",
-        "label": "Prensa",
+        "label": "Prensa 45°",
         "videoId": "WvLsUYH8v5g",
         "title": "Prensa de piernas (Leg Press) | Técnica perfecta, rango seguro y errores comunes",
         "channel": "Ramona Gorraiz",
@@ -209,6 +235,18 @@ export const TRAINING_MEDIA: Record<string, TrainingMedia> = {
         "language": "es",
         "languageLabel": "Español",
         "illustration": "./training/dumbbell-chest-press.svg"
+      },
+      {
+        "id": "barbell-bench-press",
+        "label": "Press de banca con barra",
+        "videoId": "CjHIKDQ4RQo",
+        "title": "Barbell Bench Press | PureGym",
+        "channel": "PureGym",
+        "url": "https://www.youtube.com/watch?v=CjHIKDQ4RQo",
+        "thumbnail": "https://i.ytimg.com/vi/CjHIKDQ4RQo/hqdefault.jpg",
+        "language": "en",
+        "languageLabel": "Inglés",
+        "illustration": "./training/barbell-bench-press.svg"
       }
     ]
   },

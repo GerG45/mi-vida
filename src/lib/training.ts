@@ -1,5 +1,5 @@
 /** The user's original four-week gym plan, with factual session records kept separately. */
-export type TrainingDayNumber = 1 | 2 | 3;
+export type TrainingDayNumber = 1 | 2 | 3 | 4;
 export type TrainingWeekNumber = 1 | 2 | 3 | 4;
 export type TrainingExerciseStatus = 'pending' | 'done' | 'adjust' | 'skipped';
 export interface TrainingVariant { id: string; name: string }
@@ -9,9 +9,12 @@ export interface TrainingExerciseDefinition {
   repsMin: number; repsMax: number; secondsTarget: number | null; restSeconds: number;
   restLabel: string; variants: TrainingVariant[];
 }
+export interface TrainingSetSegment { loadKg:number|null; reps:number }
 export interface TrainingSet {
   id: string; kind: 'warmup' | 'working'; loadKg: number | null; reps: number | null;
   durationSeconds: number | null; completedAt: number | null;
+  /** A change of load inside one set, never separate completed sets or an averaged load. */
+  segments?:TrainingSetSegment[];
 }
 export interface TrainingExerciseLog {
   exerciseId: string; sourceExerciseId: string; variantId: string; name: string;
@@ -48,14 +51,14 @@ export const DEFAULT_WARMUP_REST_SECONDS = 60;
 
 type TemplateRow = [TrainingDayNumber, string, string, string, boolean, number, number, number, number | null, string, string, string];
 const rows: TemplateRow[] = [
-  [1,'Sentadilla goblet / prensa','Cuádriceps / glúteos','Core, espalda baja',true,3,8,10,null,'90 s','S0 liviana antes de las series efectivas','goblet:Sentadilla goblet|leg-press:Prensa'],
+  [1,'Sentadilla goblet / prensa','Cuádriceps / glúteos','Core, espalda baja',true,3,8,10,null,'90 s','S0 liviana antes de las series efectivas','goblet:Sentadilla goblet|leg-press:Prensa 45°'],
   [1,'Peso muerto rumano con mancuernas','Isquios / glúteos','Espalda baja',true,3,8,10,null,'90 s','S0 técnica con menos carga','romanian-dumbbell:Peso muerto rumano con mancuernas'],
   [1,'Hip thrust / puente de glúteos','Glúteos','Isquios',true,3,10,12,null,'75–90 s','S0 de activación','hip-thrust:Hip thrust|glute-bridge:Puente de glúteos'],
   [1,'Extensión de cuádriceps','Cuádriceps','Rodilla estable',false,3,12,15,null,'60 s','Controlá bajada y rango sin dolor','leg-extension:Extensión de cuádriceps'],
   [1,'Curl femoral','Isquios','Gemelos',false,3,10,12,null,'60 s','Sin rebotes','leg-curl:Curl femoral'],
   [1,'Elevación de gemelos','Gemelos','Tobillo',false,3,12,20,null,'45–60 s','Pausa arriba y abajo','calf-raise:Elevación de gemelos'],
   [1,'Plancha frontal','Core','Estabilidad',false,3,0,0,30,'45 s','Respirá sin colapsar lumbar','front-plank:Plancha frontal'],
-  [2,'Press de pecho en máquina / mancuernas','Pecho','Tríceps, hombro anterior',true,3,8,10,null,'90 s','S0 liviana y control escapular','machine-chest-press:Press de pecho en máquina|dumbbell-chest-press:Press de pecho con mancuernas'],
+  [2,'Press de pecho en máquina / mancuernas','Pecho','Tríceps, hombro anterior',true,3,8,10,null,'90 s','S0 liviana y control escapular','machine-chest-press:Press de pecho en máquina|dumbbell-chest-press:Press de pecho con mancuernas|barbell-bench-press:Press de banca con barra'],
   [2,'Press inclinado con mancuernas','Pecho superior','Hombro anterior',true,3,8,10,null,'75–90 s','S0 si vas a cargar fuerte','incline-dumbbell-press:Press inclinado con mancuernas'],
   [2,'Aperturas en máquina / mancuernas','Pecho','Estabilidad escapular',false,3,10,12,null,'60 s','Movimiento amplio pero cómodo','machine-fly:Aperturas en máquina|dumbbell-fly:Aperturas con mancuernas'],
   [2,'Curl bíceps con mancuernas','Bíceps','Antebrazo',false,3,10,12,null,'60 s','Codo fijo, sin balanceo','dumbbell-curl:Curl bíceps con mancuernas'],
@@ -113,18 +116,23 @@ export function isTimedTrainingExercise(exercise: Pick<TrainingExerciseLog,'vari
 export function isTrainingAssistanceExercise(exercise:Pick<TrainingExerciseLog,'exerciseId'>):boolean {
   return exercise.exerciseId==='plan-assisted-pullup';
 }
+/** Bands have no defensible kg equivalence; their combination belongs in exercise notes. */
+export function isTrainingBandAssistanceExercise(exercise:Pick<TrainingExerciseLog,'exerciseId'|'variantId'>):boolean {
+  return isTrainingAssistanceExercise(exercise)&&exercise.variantId==='assisted-band';
+}
 /** Suggest the next block from actual work, even when an older session was never closed. */
-export function getTrainingDaySuggestion(sessions:TrainingSessions,selectedDate:string):TrainingDaySuggestion {
+export function getTrainingDaySuggestion(sessions:TrainingSessions,selectedDate:string,options:{routineIds?:readonly string[]}={}):TrainingDaySuggestion {
   if(!validDate(selectedDate))return {day:1};
+  const routineIds=options.routineIds?.filter((id,index,list)=>safeId(id)&&list.indexOf(id)===index).slice(0,4);
   const candidates=Object.values(sessions)
-    .filter(session=>session.status!=='imported'&&!session.legacyDateUnknown&&validDate(session.date)&&session.date<=selectedDate&&[1,2,3].includes(session.day))
+    .filter(session=>session.status!=='imported'&&!session.legacyDateUnknown&&validDate(session.date)&&session.date<=selectedDate&&[1,2,3,4].includes(session.day))
     .sort((a,b)=>b.date.localeCompare(a.date)||b.startedAt-a.startedAt||b.id.localeCompare(a.id));
   const resume=candidates.find(session=>session.date===selectedDate&&(session.status==='active'||session.status==='paused'));
   if(resume)return {day:resume.day};
-  const previous=candidates.find(session=>session.routineId!=='plan-pullups-optional'&&session.exercises.some(exercise=>exercise.sets.some(set=>set.kind==='working'&&set.completedAt!==null)));
+  const previous=candidates.find(session=>(routineIds?routineIds.includes(session.routineId??''):session.day<=3&&session.routineId!=='plan-pullups-optional')&&session.exercises.some(exercise=>exercise.sets.some(set=>set.kind==='working'&&set.completedAt!==null)));
   if(!previous)return {day:1};
   return {
-    day:(previous.day%3+1) as TrainingDayNumber,
+    day:(routineIds?(routineIds.indexOf(previous.routineId!)+1)%routineIds.length+1:previous.day%3+1) as TrainingDayNumber,
     previousDate:previous.date,previousTitle:previous.title,
     previousUnclosed:previous.status==='active'||previous.status==='paused',
   };
@@ -141,13 +149,19 @@ export function getPreviousTrainingSet(sessions:TrainingSessions,exerciseId:stri
     .flatMap(exercise=>exercise.sets.filter(set=>set.id===setId&&set.completedAt!==null))
     .sort((a,b)=>(b.completedAt??0)-(a.completedAt??0))[0];
 }
+/** A suspicious concatenated value stays factual history, but is not a new prescription. */
+export function getReusableTrainingLoad(loadKg:number|null|undefined):number|null {
+  return typeof loadKg==='number'&&Number.isFinite(loadKg)&&loadKg>=0&&loadKg<=2000&&Number(loadKg.toFixed(3))===loadKg?loadKg:null;
+}
 export function createTrainingSession(options: {id:string;date:string;week:TrainingWeekNumber;day:TrainingDayNumber;sessions?:TrainingSessions;now?:number;routine?:TrainingRoutine;restSeconds?:number|null}): TrainingSession {
   const {id,date,week,day,routine} = options; const now=options.now??Date.now();
-  const definitions=routine?.exercises??TRAINING_DAYS[day-1].exercises;
+  const originalDay=TRAINING_DAYS.find(plan=>plan.day===day);
+  if(!routine&&!originalDay)throw new Error('Elegí una rutina para iniciar el cuarto día de entrenamiento.');
+  const definitions=routine?.exercises??originalDay!.exercises;
   // `null` is reserved for importing the original plan's factual prescription.
   const restSeconds=options.restSeconds===null?null:typeof options.restSeconds==='number'&&Number.isInteger(options.restSeconds)&&options.restSeconds>=0&&options.restSeconds<=3600?options.restSeconds:DEFAULT_TRAINING_REST_SECONDS;
   return {
-    id,date,week,day,title:routine?.name??TRAINING_DAYS[day-1].title,status:'active',startedAt:now,completedAt:null,
+    id,date,week,day:routine?.day??day,title:routine?.name??originalDay!.title,status:'active',startedAt:now,completedAt:null,
     activeStartedAt:now,elapsedSeconds:0,restUntil:null,pausedRestSeconds:null,setTimerUntil:null,pausedSetSeconds:null,
     currentExercise:0,notes:'',...(routine?{routineId:routine.id}:{}),
     exercises:definitions.map(definition=>{
@@ -159,7 +173,8 @@ export function createTrainingSession(options: {id:string;date:string;week:Train
       const makeSet=(index:number):TrainingSet=>{
         const previousSet=getPreviousTrainingSet(options.sessions??{},definition.id,variant.id,`s${index}`,id);
         const fallback=index>0?previous?.sets.find(set=>set.kind==='working'&&set.completedAt!==null):undefined;
-        return {id:`s${index}`,kind:index===0?'warmup':'working',loadKg:previousSet?.loadKg??fallback?.loadKg??null,reps:null,durationSeconds:null,completedAt:null};
+        const remembered=previousSet?.segments?null:previousSet?.loadKg??(fallback?.segments?null:fallback?.loadKg);
+        return {id:`s${index}`,kind:index===0?'warmup':'working',loadKg:isTrainingBandAssistanceExercise({exerciseId:definition.id,variantId:variant.id})?null:getReusableTrainingLoad(remembered),reps:null,durationSeconds:null,completedAt:null};
       };
       return {
         exerciseId:definition.id,sourceExerciseId:routine?`${routine.id}-${definition.id}`:`w${week}-${definition.id}`,
@@ -228,11 +243,33 @@ export function updateTrainingSet(session:TrainingSession,exerciseIndex:number,s
   const validPatch:typeof patch={};
   for(const field of ['loadKg','reps','durationSeconds'] as const){
     const value=patch[field]; const max=field==='loadKg'?2000:field==='reps'?1000:7200;
+    if(field==='loadKg'&&isTrainingBandAssistanceExercise(exercise)&&value!==null)continue;
     if(value===null||(typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=max&&(field==='loadKg'||Number.isInteger(value))))validPatch[field]=value;
   }
-  return {...session,exercises:session.exercises.map((value,index)=>index===exerciseIndex?{...value,sets:value.sets.map(set=>set.id===setId?{...set,...validPatch}:set)}:value)};
+  return {...session,exercises:session.exercises.map((value,index)=>index===exerciseIndex?{...value,sets:value.sets.map(set=>{
+    if(set.id!==setId)return set;
+    if(set.segments){const {loadKg:_load,reps:_reps,...compatiblePatch}=validPatch;return {...set,...compatiblePatch};}
+    return {...set,...validPatch};
+  })}:value)};
+}
+export function validTrainingSetSegments(value:unknown):value is TrainingSetSegment[] {
+  return Array.isArray(value)&&value.length>=2&&value.length<=4
+    &&value.every(segment=>obj(segment)&&keys(segment,['loadKg','reps'])&&optionalNum(segment.loadKg,2000)&&num(segment.reps,1,1000)&&Number.isInteger(segment.reps))
+    &&value.reduce((sum,segment)=>sum+segment.reps,0)<=1000;
+}
+/** Explicit preparation of one pending set. Existing records and clock deadlines remain intact. */
+export function setTrainingSetSegments(session:TrainingSession,exerciseIndex:number,setId:string,segments?:TrainingSetSegment[]):TrainingSession {
+  if(!['active','paused'].includes(session.status))return session;
+  const exercise=session.exercises[exerciseIndex],set=exercise?.sets.find(item=>item.id===setId);
+  if(!exercise||!set||set.completedAt!==null||isTrainingBandAssistanceExercise(exercise)||isTimedTrainingExercise(exercise))return session;
+  if(segments===undefined&&!set.segments)return session;
+  if(segments!==undefined&&!validTrainingSetSegments(segments))return session;
+  const next:TrainingSet={...set,loadKg:null,reps:segments?.reduce((sum,segment)=>sum+segment.reps,0)??null,durationSeconds:null};
+  if(segments===undefined)delete next.segments;else next.segments=segments.map(segment=>({...segment}));
+  return {...session,exercises:session.exercises.map((item,index)=>index===exerciseIndex?{...item,sets:item.sets.map(itemSet=>itemSet.id===setId?next:itemSet)}:item)};
 }
 export function canCompleteTrainingSet(exercise:TrainingExerciseLog,set:TrainingSet):boolean {
+  if(set.segments!==undefined)return !isTimedTrainingExercise(exercise)&&!isTrainingBandAssistanceExercise(exercise)&&validTrainingSetSegments(set.segments)&&set.loadKg===null&&set.reps===set.segments.reduce((sum,segment)=>sum+segment.reps,0);
   return isTimedTrainingExercise(exercise)?(set.durationSeconds??0)>0:(set.reps??0)>0;
 }
 export function completeTrainingSet(session:TrainingSession,exerciseIndex:number,setId:string,now=Date.now()):TrainingSession {
@@ -257,7 +294,12 @@ export function changeTrainingVariant(session:TrainingSession,index:number,varia
   const previous=getPreviousExercise(sessions,exercise.exerciseId,variantId,session.id);
   return {...session,restUntil:null,setTimerUntil:null,pausedRestSeconds:null,pausedSetSeconds:null,
     exercises:session.exercises.map((value,i)=>i===index?{...value,variantId,name:variant.name,
-      sets:value.sets.map(set=>({...set,loadKg:getPreviousTrainingSet(sessions,exercise.exerciseId,variantId,set.id,session.id)?.loadKg??previous?.sets.find(previousSet=>previousSet.id===set.id&&previousSet.completedAt!==null)?.loadKg??null,reps:null,durationSeconds:null}))}:value)};
+      sets:value.sets.map(set=>{
+        const previousSet=getPreviousTrainingSet(sessions,exercise.exerciseId,variantId,set.id,session.id);
+        const fallback=previous?.sets.find(previousSet=>previousSet.id===set.id&&previousSet.completedAt!==null);
+        const next:TrainingSet={...set,loadKg:getReusableTrainingLoad(previousSet?.segments?null:previousSet?.loadKg??(fallback?.segments?null:fallback?.loadKg)),reps:null,durationSeconds:null};
+        delete next.segments;return next;
+      })}:value)};
 }
 export function addTrainingSet(session:TrainingSession,index:number,kind:'warmup'|'working'='working'):TrainingSession {
   const exercise=session.exercises[index];if(!exercise||!['active','paused'].includes(session.status))return session;
@@ -271,6 +313,14 @@ export function removeTrainingSet(session:TrainingSession,index:number,setId:str
   if(!exercise||!set||set.completedAt!==null||!['active','paused'].includes(session.status)||(set.kind==='working'&&exercise.sets.filter(value=>value.kind==='working').length<=1))return session;
   return {...session,exercises:session.exercises.map((value,i)=>i===index?{...value,targetSets:set.kind==='working'?value.sets.filter(set=>set.kind==='working').length-1:value.targetSets,hasWarmupSet:set.kind==='warmup'?false:value.hasWarmupSet,sets:value.sets.filter(value=>value.id!==setId)}:value)};
 }
+/** Factual load-repetition sum; a segmented set is never assigned an average weight. */
+export function getTrainingSetLoadVolume(set:Pick<TrainingSet,'loadKg'|'reps'|'segments'>):number {
+  return set.segments!==undefined?(validTrainingSetSegments(set.segments)?set.segments.reduce((sum,segment)=>sum+(segment.loadKg??0)*segment.reps,0):0):(set.loadKg??0)*(set.reps??0);
+}
+export function getTrainingSetBestLoad(set:Pick<TrainingSet,'loadKg'|'segments'>):number|null {
+  const loads=set.segments!==undefined?(validTrainingSetSegments(set.segments)?set.segments.flatMap(segment=>segment.loadKg===null?[]:[segment.loadKg]):[]):set.loadKg===null?[]:[set.loadKg];
+  return loads.length?Math.max(...loads):null;
+}
 export function getTrainingSummary(session:TrainingSession) {
   const sets=session.exercises.flatMap(exercise=>exercise.sets);
   const completed=sets.filter(set=>set.completedAt!==null);
@@ -283,8 +333,8 @@ export function getTrainingSummary(session:TrainingSession) {
     warmupSets:completed.filter(set=>set.kind==='warmup').length,
     completedExercises:session.exercises.filter(exercise=>exercise.status==='done').length,totalExercises:session.exercises.length,
     reps:working.reduce((total,set)=>total+(set.reps??0),0),durationSeconds:working.reduce((total,set)=>total+(set.durationSeconds??0),0),
-    volumeKg:resistance.reduce((total,set)=>total+(set.loadKg??0)*(set.reps??0),0),
-    bestLoadKg:resistance.some(set=>set.loadKg!==null)?Math.max(...resistance.flatMap(set=>set.loadKg===null?[]:[set.loadKg])):null,
+    volumeKg:resistance.reduce((total,set)=>total+getTrainingSetLoadVolume(set),0),
+    bestLoadKg:resistance.some(set=>getTrainingSetBestLoad(set)!==null)?Math.max(...resistance.flatMap(set=>getTrainingSetBestLoad(set)===null?[]:[getTrainingSetBestLoad(set)!])):null,
     averageRpe:mean(numeric(session.exercises.map(exercise=>exercise.rpe))),averageDiscomfort:mean(numeric(session.exercises.map(exercise=>exercise.discomfort))),
   };
 }
@@ -301,16 +351,16 @@ function validDate(value:unknown):value is string {
 }
 function validDefinition(value:unknown):value is TrainingExerciseDefinition {
   if(!obj(value)||!keys(value,['id','day','order','name','primaryMuscle','secondaryMuscles','instructions','hasWarmupSet','targetSets','repsMin','repsMax','secondsTarget','restSeconds','restLabel','variants']))return false;
-  return safeId(value.id)&&[1,2,3].includes(value.day as number)&&num(value.order,1,30)&&str(value.name,200)&&!!value.name&&str(value.primaryMuscle,200)&&str(value.secondaryMuscles,300)&&str(value.instructions,3000)&&typeof value.hasWarmupSet==='boolean'&&num(value.targetSets,1,4)&&Number.isInteger(value.targetSets)&&num(value.repsMin,0,1000)&&Number.isInteger(value.repsMin)&&num(value.repsMax,value.repsMin as number,1000)&&Number.isInteger(value.repsMax)&&optionalNum(value.secondsTarget,7200)&&(value.secondsTarget===null||Number.isInteger(value.secondsTarget))&&num(value.restSeconds,0,3600)&&str(value.restLabel,100)&&Array.isArray(value.variants)&&value.variants.length>0&&value.variants.length<=10&&new Set(value.variants.map(variant=>obj(variant)?variant.id:undefined)).size===value.variants.length&&value.variants.every(variant=>obj(variant)&&keys(variant,['id','name'])&&safeId(variant.id)&&str(variant.name,200)&&!!variant.name);
+  return safeId(value.id)&&[1,2,3,4].includes(value.day as number)&&num(value.order,1,30)&&str(value.name,200)&&!!value.name&&str(value.primaryMuscle,200)&&str(value.secondaryMuscles,300)&&str(value.instructions,3000)&&typeof value.hasWarmupSet==='boolean'&&num(value.targetSets,1,4)&&Number.isInteger(value.targetSets)&&num(value.repsMin,0,1000)&&Number.isInteger(value.repsMin)&&num(value.repsMax,value.repsMin as number,1000)&&Number.isInteger(value.repsMax)&&optionalNum(value.secondsTarget,7200)&&(value.secondsTarget===null||Number.isInteger(value.secondsTarget))&&num(value.restSeconds,0,3600)&&str(value.restLabel,100)&&Array.isArray(value.variants)&&value.variants.length>0&&value.variants.length<=10&&new Set(value.variants.map(variant=>obj(variant)?variant.id:undefined)).size===value.variants.length&&value.variants.every(variant=>obj(variant)&&keys(variant,['id','name'])&&safeId(variant.id)&&str(variant.name,200)&&!!variant.name);
 }
 export function normalizeTrainingRoutine(value:unknown,key?:string):TrainingRoutine|undefined {
-  if(!obj(value)||!keys(value,['id','name','createdAt','day','exercises'])||!safeId(value.id)||(key!==undefined&&value.id!==key)||!str(value.name,200)||!value.name||!num(value.createdAt)||![1,2,3].includes(value.day as number)||!Array.isArray(value.exercises)||!value.exercises.length||value.exercises.length>30||!value.exercises.every(validDefinition))return;
+  if(!obj(value)||!keys(value,['id','name','createdAt','day','exercises'])||!safeId(value.id)||(key!==undefined&&value.id!==key)||!str(value.name,200)||!value.name||!num(value.createdAt)||![1,2,3,4].includes(value.day as number)||!Array.isArray(value.exercises)||!value.exercises.length||value.exercises.length>30||!value.exercises.every(validDefinition))return;
   if(new Set(value.exercises.map(exercise=>exercise.id)).size!==value.exercises.length)return;
   return structuredClone(value) as unknown as TrainingRoutine;
 }
 export function normalizeTrainingSession(value:unknown,key?:string):TrainingSession|undefined {
   if(!obj(value)||!keys(value,['id','date','week','day','title','status','startedAt','completedAt','activeStartedAt','elapsedSeconds','restUntil','pausedRestSeconds','setTimerUntil','pausedSetSeconds','restPausedBeforeSession','setPausedBeforeSession','currentExercise','exercises','notes','legacySourceId','legacyDateUnknown','legacyEditedAt','routineId']))return;
-  if(!safeId(value.id)||(key!==undefined&&value.id!==key)||!validDate(value.date)||![1,2,3,4].includes(value.week as number)||![1,2,3].includes(value.day as number)||!str(value.title,200)||!['active','paused','completed','abandoned','imported'].includes(value.status as string)||!num(value.startedAt)||!optionalNum(value.completedAt)||!optionalNum(value.activeStartedAt)||!num(value.elapsedSeconds,0,31536000)||!optionalNum(value.restUntil)||!optionalNum(value.pausedRestSeconds,3600)||!optionalNum(value.setTimerUntil)||!optionalNum(value.pausedSetSeconds,7200)||!num(value.currentExercise,0,29)||!Number.isInteger(value.currentExercise)||!str(value.notes,5000)||!Array.isArray(value.exercises)||!value.exercises.length||value.exercises.length>30)return;
+  if(!safeId(value.id)||(key!==undefined&&value.id!==key)||!validDate(value.date)||![1,2,3,4].includes(value.week as number)||![1,2,3,4].includes(value.day as number)||!str(value.title,200)||!['active','paused','completed','abandoned','imported'].includes(value.status as string)||!num(value.startedAt)||!optionalNum(value.completedAt)||!optionalNum(value.activeStartedAt)||!num(value.elapsedSeconds,0,31536000)||!optionalNum(value.restUntil)||!optionalNum(value.pausedRestSeconds,3600)||!optionalNum(value.setTimerUntil)||!optionalNum(value.pausedSetSeconds,7200)||!num(value.currentExercise,0,29)||!Number.isInteger(value.currentExercise)||!str(value.notes,5000)||!Array.isArray(value.exercises)||!value.exercises.length||value.exercises.length>30)return;
   if(value.currentExercise>=value.exercises.length)return;
   if((value.legacySourceId!==undefined&&!str(value.legacySourceId,200))||(value.routineId!==undefined&&!safeId(value.routineId)))return;
   if(value.legacyDateUnknown!==undefined&&typeof value.legacyDateUnknown!=='boolean')return;
@@ -326,7 +376,8 @@ export function normalizeTrainingSession(value:unknown,key?:string):TrainingSess
     if(new Set(exercise.sets.map(set=>obj(set)?set.id:undefined)).size!==exercise.sets.length)return;
     let warmups=0;
     for(const set of exercise.sets){
-      if(!obj(set)||!keys(set,['id','kind','loadKg','reps','durationSeconds','completedAt'])||!/^s[0-4]$/.test(String(set.id))||!['warmup','working'].includes(set.kind as string)||!optionalNum(set.loadKg,2000)||!optionalNum(set.reps,1000)||(set.reps!==null&&!Number.isInteger(set.reps))||!optionalNum(set.durationSeconds,7200)||(set.durationSeconds!==null&&!Number.isInteger(set.durationSeconds))||!optionalNum(set.completedAt))return;
+      if(!obj(set)||!keys(set,['id','kind','loadKg','reps','durationSeconds','completedAt','segments'])||!/^s[0-4]$/.test(String(set.id))||!['warmup','working'].includes(set.kind as string)||!optionalNum(set.loadKg,2000)||!optionalNum(set.reps,1000)||(set.reps!==null&&!Number.isInteger(set.reps))||!optionalNum(set.durationSeconds,7200)||(set.durationSeconds!==null&&!Number.isInteger(set.durationSeconds))||!optionalNum(set.completedAt))return;
+      if(set.segments!==undefined&&(!validTrainingSetSegments(set.segments)||set.loadKg!==null||set.reps!==set.segments.reduce((sum,segment)=>sum+segment.reps,0)||isTrainingBandAssistanceExercise(exercise as unknown as TrainingExerciseLog)||isTimedTrainingExercise(exercise as unknown as TrainingExerciseLog)))return;
       if((set.id==='s0')!==(set.kind==='warmup'))return;
       if(set.kind==='warmup')warmups++;
       if(value.status!=='imported'&&set.completedAt!==null&&!((set.reps as number)>0||(set.durationSeconds as number)>0))return;

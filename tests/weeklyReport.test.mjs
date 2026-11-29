@@ -17,9 +17,10 @@ const sleepSource = ts.transpileModule(await fs.readFile(new URL('../src/lib/sle
 const sleepUrl = `data:text/javascript;base64,${Buffer.from(sleepSource).toString('base64')}`;
 const trainingUrl = await moduleSource('../src/lib/training.ts');
 const training = await import(trainingUrl);
+const clarificationsUrl = await moduleSource('../src/lib/trainingClarifications.ts');
 const trainingReportSource = ts.transpileModule(await fs.readFile(new URL('../src/lib/trainingReport.ts',import.meta.url),'utf8'),{
   compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022},
-}).outputText.replace(/from ['"]\.\/training['"]/,`from '${trainingUrl}'`);
+}).outputText.replace(/from ['"]\.\/training['"]/,`from '${trainingUrl}'`).replace(/from ['"]\.\/trainingClarifications['"]/,`from '${clarificationsUrl}'`);
 const trainingReportUrl = `data:text/javascript;base64,${Buffer.from(trainingReportSource).toString('base64')}`;
 const workChecklistUrl = await moduleSource('../src/lib/workChecklist.ts');
 const workChecklistReportSource = ts.transpileModule(await fs.readFile(new URL('../src/lib/workChecklistReport.ts', import.meta.url), 'utf8'), {
@@ -31,6 +32,20 @@ const reportSource = ts.transpileModule(await fs.readFile(new URL('../src/lib/we
 }).outputText.replace(/from ['"]\.\/planner['"]/, `from '${plannerUrl}'`).replace(/from ['"]\.\/sleep['"]/, `from '${sleepUrl}'`).replace(/from ['"]\.\/trainingReport['"]/,`from '${trainingReportUrl}'`).replace(/from ['"]\.\/workChecklistReport['"]/, `from '${workChecklistReportUrl}'`);
 const { getReportWeek, getDefaultReportWeek, buildWeeklyReport } = await import(`data:text/javascript;base64,${Buffer.from(reportSource).toString('base64')}`);
 const backup = (sections = {}) => ({ version: 1, exportedAt: '2026-10-19T01:20:00.000Z', sections });
+
+test('weekly export forwards account clarification settings without rewriting stored bench records',()=>{
+  const now=Date.parse('2026-06-10T10:00:00-03:00');
+  let fixture=training.createTrainingSession({id:'fixture',date:'2026-06-10',day:2,week:1,now});
+  fixture=training.completeTrainingSet(training.updateTrainingSet(fixture,0,'s0',{loadKg:5,reps:8}),0,'s0',now+1000);
+  fixture=training.completeTrainingSet(training.updateTrainingSet(fixture,0,'s1',{loadKg:12.5,reps:10}),0,'s1',now+2000);
+  fixture=training.finishTrainingSession(fixture,now+100000);
+  const input=backup({settings:{...defaults,trainingBenchPressClarifiedThrough:'2026-06-30',trainingBenchOneSideThrough:'2026-06-30'},gymSessions:{fixture}});
+  const original=structuredClone(input),text=buildWeeklyReport(input,'2026-06-10').markdown;
+  assert.match(text,/\*\*Press de banca con barra\*\*/);
+  assert.match(text,/S1 · Serie efectiva: \*\*25 kg\*\* · 10 repeticiones/);
+  assert.match(text,/original × 2.*sin incluir la barra/);
+  assert.deepEqual(input,original);
+});
 
 test('Calendar es referencia sin check y conserva el pasado al cambiar las fuentes elegidas',()=>{
   const occurrence=(id,date,title,calendarId='elegido')=>({id,calendarId,eventId:id,title,date,startMin:540,endMin:600,allDay:false,busy:true,updatedAt:0});

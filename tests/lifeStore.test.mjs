@@ -512,3 +512,25 @@ test('metadatos de revisión mensual se guardan por cuenta sin cambiar sesiones 
   assert.equal(s.getLifeBackup().sections.settings.trainingPlanId,'new-plan');
   assert.deepEqual(s.getLifeBackup().sections.gymSessions,before);
 });
+test('el ciclo de cuatro días, sus tramos y las aclaraciones sobreviven al respaldo sin reescribir el historial',async t=>{
+  t.mock.method(Date,'now',()=>new Date(2026,10,29,12).getTime());
+  const s=await store();const fullSettings=(await import(plannerUrl)).defaults;
+  const [,setSettings]=s.useLifeState('settings',fullSettings);const [,setSessions]=s.useLifeState('gymSessions',{});
+  s.setStoreScope('project:four-day-fixture');
+  const old=training.createTrainingSession({id:'previous-cycle',date:'2026-10-20',week:1,day:1,now:1000});
+  s.restoreLifeBackup({version:1,sections:{gymSessions:{[old.id]:old}}});
+  const routine={id:'fixture-fourth',name:'Cuarta sesión',createdAt:2000,day:4,exercises:[{...training.TRAINING_EXERCISES[0],day:4}]};
+  let next=training.createTrainingSession({id:'new-fourth',date:'2026-11-29',week:1,day:4,routine,now:3000});
+  next=training.completeTrainingSet(training.updateTrainingSet(next,0,'s0',{loadKg:10,reps:5}),0,'s0',4000);
+  next=training.setTrainingSetSegments(next,0,'s1',[{loadKg:20,reps:6},{loadKg:15,reps:4}]);
+  next=training.completeTrainingSet(next,0,'s1',5000);
+  setSessions(all=>({...all,[next.id]:next}));
+  setSettings(all=>({...all,trainingPlanId:'fixture-cycle-v2',gymDays:[2,4,5,6],trainingLegPressClarifiedThrough:'2026-11-29',trainingBenchPressClarifiedThrough:'2026-11-29',trainingBenchOneSideThrough:'2026-11-29',trainingBandAssistanceClarifiedThrough:'2026-11-29'}));
+  const backup=structuredClone(s.getLifeBackup());assert.deepEqual(backup.sections.gymSessions[old.id],old);
+  s.setStoreScope('project:restored-four-day-fixture');s.restoreLifeBackup(backup);
+  assert.deepEqual(s.getLifeBackup().sections.gymSessions,backup.sections.gymSessions);
+  assert.deepEqual(s.getLifeBackup().sections.settings,backup.sections.settings);
+  assert.equal(training.getTrainingSummary(s.getLifeBackup().sections.gymSessions[next.id]).completedSets,1);
+  for(const key of ['trainingLegPressClarifiedThrough','trainingBenchPressClarifiedThrough','trainingBenchOneSideThrough','trainingBandAssistanceClarifiedThrough'])assert.throws(()=>s.restoreLifeBackup({version:1,sections:{settings:{[key]:'2026-02-30'}}}));
+  assert.deepEqual(s.getLifeBackup().sections.gymSessions,backup.sections.gymSessions);
+});

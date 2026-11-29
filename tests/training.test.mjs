@@ -306,3 +306,180 @@ test('rest and target parsers preserve original range and minute notation',()=>{
  assert.deepEqual(gym.parseTrainingTarget('2–3 x 10–12'),{targetSets:3,repsMin:10,repsMax:12,secondsTarget:null});
  assert.deepEqual(gym.parseTrainingTarget('3 x 30–45 s'),{targetSets:3,repsMin:0,repsMax:0,secondsTarget:30});
 });
+
+const cycleRoutine=(day)=>({id:`cycle-v2-${day}`,name:`Ciclo nuevo ${day}`,createdAt:now,day,exercises:[{...structuredClone(gym.TRAINING_EXERCISES[0]),day}]});
+const cycleIds=[1,2,3,4].map(day=>cycleRoutine(day).id);
+const cycleOptions={routineIds:cycleIds};
+function cycleSession(day,date='2026-11-28',id=`cycle-session-${day}`){
+ const start=Date.parse(`${date}T09:00:00-03:00`);
+ let session=fresh({id,date,day,routine:cycleRoutine(day),now:start});
+ session=record(record(session,0,'s0',{},start+1000),0,'s1',{},start+2000);
+ return gym.finishTrainingSession(session,start+100000);
+}
+
+test('a fourth routine round-trips without expanding the original catalog or legacy import format',()=>{
+ const originalCatalog=structuredClone(gym.TRAINING_DAYS);
+ const routine=cycleRoutine(4);
+ assert.deepEqual(gym.normalizeTrainingRoutine(JSON.parse(JSON.stringify(routine)),routine.id),routine);
+ const session=fresh({day:4,routine});
+ assert.equal(session.day,4);assert.equal(session.routineId,routine.id);
+ assert.deepEqual(gym.normalizeTrainingSession(JSON.parse(JSON.stringify(session)),session.id),session);
+ assert.equal(fresh({day:1,routine}).day,4,'The chosen routine controls the recorded block number');
+ assert.throws(()=>fresh({day:4}),/Elegí una rutina.*cuarto día/);
+ assert.equal(gym.normalizeTrainingRoutine({...routine,day:5}),undefined);
+ assert.equal(gym.normalizeTrainingSession({...session,day:5}),undefined);
+ assert.equal(gym.TRAINING_DAYS.length,3);
+ assert.deepEqual(gym.TRAINING_DAYS,originalCatalog);
+ assert.throws(()=>gym.importLegacyTraining(legacy([{...legacyExercise(),id:'w1-d4-e1'}])),/Ejercicio de la app anterior inválido/);
+});
+
+test('four-day rotation belongs to its own routine ids and wraps D to A without changing history',()=>{
+ const old=rotationSession({date:'2026-11-28',day:3,status:'completed'});
+ const oldOptional={...old,id:'old-option',routineId:'plan-pullups-optional'};
+ assert.deepEqual(gym.getTrainingDaySuggestion({old,oldOptional},'2026-11-29',cycleOptions),{day:1},'A new cycle starts at A rather than deriving its day from old plans');
+ for(const day of [1,2,3,4]){
+  const session=cycleSession(day),all={old,oldOptional,[session.id]:session},snapshot=structuredClone(all);
+  assert.deepEqual(gym.getTrainingDaySuggestion(all,'2026-11-29',cycleOptions),{day:day%4+1,previousDate:'2026-11-28',previousTitle:session.title,previousUnclosed:false});
+  assert.deepEqual(all,snapshot);
+ }
+ const recentForeign=rotationSession({date:'2026-11-28',day:2,status:'completed'});
+ const actual=cycleSession(4,'2026-11-27');
+ assert.equal(gym.getTrainingDaySuggestion({recentForeign,actual},'2026-11-29',cycleOptions).day,1,'Recent work from another plan does not advance this cycle');
+ assert.equal(gym.getTrainingDaySuggestion({actual},'2026-11-29').day,1,'A day-four session does not alter the original three-day rotation');
+});
+
+test('four-day rotation ignores empty drafts and warmups, and resumes a same-day session without closing it',()=>{
+ const previous=cycleSession(2,'2026-11-26');
+ let warmup=fresh({id:'warm-only',date:'2026-11-28',routine:cycleRoutine(4),now});warmup=record(warmup,0,'s0');
+ const empty=fresh({id:'empty-four',date:'2026-11-28',routine:cycleRoutine(4),now});
+ assert.equal(gym.getTrainingDaySuggestion({previous,warmup,empty},'2026-11-29',cycleOptions).day,3);
+ const today=fresh({id:'today-four',date:'2026-11-29',routine:cycleRoutine(4),now});
+ const all={previous,today},snapshot=structuredClone(all);
+ assert.deepEqual(gym.getTrainingDaySuggestion(all,'2026-11-29',cycleOptions),{day:4});
+ assert.deepEqual(all,snapshot);
+ const olderPlan=fresh({id:'today-old',date:'2026-11-29',day:2,now});
+ assert.equal(gym.getTrainingDaySuggestion({olderPlan},'2026-11-29',cycleOptions).day,2,'An already opened session is resumed as recorded even if a different plan is now selected');
+});
+
+test('bench and leg press variants keep separate identities and compatible factual records',()=>{
+ const press=gym.TRAINING_EXERCISES.find(item=>item.id==='d2-e1');
+ assert.deepEqual(press.variants.map(item=>item.id),['machine-chest-press','dumbbell-chest-press','barbell-bench-press']);
+ assert.equal(gym.TRAINING_EXERCISES[0].variants.find(item=>item.id==='leg-press').name,'Prensa 45°');
+ let machine=fresh({day:2});machine=record(record(machine,0,'s0',{loadKg:20}),0,'s1',{loadKg:40});
+ const before=structuredClone(machine);
+ const benchRoutine={id:'bench-routine',name:'Banca',createdAt:now,day:2,exercises:[{...structuredClone(press),variants:press.variants.filter(item=>item.id==='barbell-bench-press')}]};
+ const bench=fresh({id:'bench',routine:benchRoutine,sessions:{machine}});
+ assert.equal(bench.exercises[0].variantId,'barbell-bench-press');
+ assert(bench.exercises[0].sets.every(set=>set.loadKg===null),'Machine loads are never borrowed for the barbell');
+ assert(gym.normalizeTrainingSession(bench));assert.deepEqual(machine,before);
+});
+
+test('band-assisted pull-ups record repetitions and notes without inventing kilos or transferring machine assistance',()=>{
+ const definition={...structuredClone(gym.TRAINING_EXERCISES[0]),id:'plan-assisted-pullup',name:'Dominadas',targetSets:2,variants:[{id:'assisted-machine',name:'Máquina'}]};
+ const machineRoutine={id:'pull-machine',name:'Máquina',createdAt:now,day:1,exercises:[definition]};
+ let machine=fresh({id:'old-machine',routine:machineRoutine});machine=record(record(machine,0,'s0',{loadKg:2}),0,'s1',{loadKg:2,reps:8});
+ machine.exercises[0].notes='Son dos elásticos';
+ const original=structuredClone(machine);
+ const bandRoutine={id:'pull-band',name:'Bandas',createdAt:now,day:4,exercises:[{...definition,day:4,variants:[{id:'assisted-band',name:'Dominada con bandas'}]}]};
+ let band=fresh({id:'new-band',day:4,routine:bandRoutine,sessions:{machine}});
+ assert(gym.isTrainingBandAssistanceExercise(band.exercises[0]));
+ assert(band.exercises[0].sets.every(set=>set.loadKg===null),'No machine or historical band count is presented as kg');
+ band=gym.updateTrainingSet(band,0,'s0',{loadKg:2,reps:5});
+ assert.equal(band.exercises[0].sets[0].loadKg,null,'Numeric load edits do not create fictitious band kilos');
+ band=gym.completeTrainingSet(band,0,'s0',now+1000);
+ band=gym.updateTrainingSet(band,0,'s1',{reps:8});band=gym.completeTrainingSet(band,0,'s1',now+2000);
+ band.exercises[0].notes='Dos bandas: verde y negra, mismo anclaje';
+ assert.equal(gym.getTrainingSummary(band).completedSets,1);
+ assert.equal(gym.getTrainingSummary(band).volumeKg,0);
+ assert.equal(gym.getTrainingSummary(band).bestLoadKg,null);
+ assert.deepEqual(gym.normalizeTrainingSession(JSON.parse(JSON.stringify(band)),band.id),band);
+ const next=fresh({id:'next-band',day:4,routine:bandRoutine,sessions:{machine,band}});
+ assert(next.exercises[0].sets.every(set=>set.loadKg===null));
+ assert.deepEqual(machine,original,'The mislabeled historical value remains exactly as recorded');
+});
+
+test('suspicious concatenated loads remain historical facts but do not prefill the next session',()=>{
+ let session=fresh({id:'odd-bench',day:2});session=gym.changeTrainingVariant(session,0,'barbell-bench-press');
+ session=record(record(session,0,'s0',{loadKg:10}),0,'s1',{loadKg:17.5015,reps:10});
+ const original=structuredClone(session);
+ const next=fresh({id:'next-bench',day:2,sessions:{session}});
+ assert.equal(next.exercises[0].sets.find(set=>set.id==='s1').loadKg,null);
+ assert.equal(gym.getReusableTrainingLoad(17.5015),null);
+ for(const load of [0,2.5,1.25,17.5,15.125,2000])assert.equal(gym.getReusableTrainingLoad(load),load);
+ assert.equal(gym.getPreviousExercise({session},'d2-e1','barbell-bench-press').sets.find(set=>set.id==='s1').loadKg,17.5015);
+ assert.deepEqual(gym.normalizeTrainingSession(session,session.id),original);
+ assert.deepEqual(session,original);
+});
+
+test('a load change within one set preserves its segments, totals and single completion through serialization',()=>{
+ let session=fresh();session=record(session,0,'s0',{loadKg:10,reps:5});
+ session=gym.startTrainingRest(session,90,now+2000);session=gym.startTrainingSetTimer(session,30,now+2000);
+ const original=structuredClone(session),segments=[{loadKg:20,reps:6},{loadKg:15,reps:4}];
+ const prepared=gym.setTrainingSetSegments(session,0,'s1',segments),set=prepared.exercises[0].sets.find(set=>set.id==='s1');
+ assert.equal(set.reps,10);assert.equal(set.loadKg,null);assert.deepEqual(set.segments,segments);
+ assert.equal(prepared.restUntil,session.restUntil);assert.equal(prepared.setTimerUntil,session.setTimerUntil);
+ assert.equal(prepared.status,session.status);assert.equal(prepared.elapsedSeconds,session.elapsedSeconds);
+ assert.equal(prepared.exercises[0].sets[0],session.exercises[0].sets[0]);
+ assert.deepEqual(session,original,'Preparing segments never rewrites an existing set or the input session');
+ segments[0].reps=99;assert.equal(set.segments[0].reps,6,'The prepared set owns its segment copies');
+ assert(gym.canCompleteTrainingSet(prepared.exercises[0],set));
+ const completed=gym.completeTrainingSet(prepared,0,'s1',now+3000);
+ assert.equal(gym.getTrainingSummary(completed).completedSets,1,'Two segments still form only one working set');
+ assert.equal(gym.getTrainingSummary(completed).reps,10);
+ assert.equal(gym.getTrainingSummary(completed).volumeKg,180,'20×6 + 15×4, with no invented average');
+ assert.equal(gym.getTrainingSummary(completed).bestLoadKg,20,'The largest segment load is factual, without claiming all ten repetitions used it');
+ assert.equal(gym.getTrainingSetLoadVolume(set),180);assert.equal(gym.getTrainingSetBestLoad(set),20);
+ assert.equal(gym.completeTrainingSet(completed,0,'s1',now+4000),completed);
+ assert.deepEqual(gym.normalizeTrainingSession(JSON.parse(JSON.stringify(completed)),completed.id),completed);
+ assert.equal(gym.setTrainingSetSegments(completed,0,'s1',[{loadKg:30,reps:5},{loadKg:25,reps:5}]),completed,'Completed sets cannot be overwritten by the preparation helper');
+ const finished=gym.finishTrainingSession(completed,now+6000);
+ assert.equal(gym.setTrainingSetSegments(finished,0,'s2',[{loadKg:20,reps:6},{loadKg:15,reps:4}]),finished);
+});
+
+test('segment preparation validates the complete structure and keeps existing scalar records compatible',()=>{
+ const session=fresh(),segments=[{loadKg:20,reps:6},{loadKg:15,reps:4}];
+ const invalid=[null,[],[segments[0]],[...segments,...segments,segments[0]],[{loadKg:20,reps:0},segments[1]],[{loadKg:20,reps:1.5},segments[1]],[{loadKg:-1,reps:6},segments[1]],[{loadKg:2001,reps:6},segments[1]],[{loadKg:20,reps:1000},segments[1]],[{loadKg:NaN,reps:6},segments[1]],[{loadKg:20,reps:6,label:'unexpected'},segments[1]]];
+ for(const value of invalid){assert.equal(gym.validTrainingSetSegments(value),false);assert.equal(gym.setTrainingSetSegments(session,0,'s1',value),session);}
+ assert(gym.validTrainingSetSegments([{loadKg:null,reps:5},{loadKg:0,reps:5}]));
+ const prepared=gym.setTrainingSetSegments(session,0,'s1',segments);
+ for(const patch of [{reps:9},{loadKg:20}]){
+  const bad=structuredClone(prepared);Object.assign(bad.exercises[0].sets.find(set=>set.id==='s1'),patch);
+  assert.equal(gym.normalizeTrainingSession(bad),undefined);
+  assert.equal(gym.canCompleteTrainingSet(bad.exercises[0],bad.exercises[0].sets.find(set=>set.id==='s1')),false);
+ }
+ const mixed=gym.updateTrainingSet(prepared,0,'s1',{loadKg:99,reps:30});
+ assert.deepEqual(mixed.exercises[0].sets.find(set=>set.id==='s1'),prepared.exercises[0].sets.find(set=>set.id==='s1'),'Scalar edits cannot desynchronize a segmented set');
+ const cleared=gym.setTrainingSetSegments(prepared,0,'s1');const clearedSet=cleared.exercises[0].sets.find(set=>set.id==='s1');
+ assert.equal(Object.hasOwn(clearedSet,'segments'),false);assert.equal(clearedSet.loadKg,null);assert.equal(clearedSet.reps,null);
+ assert.deepEqual(gym.normalizeTrainingSession(cleared),cleared);
+ assert.deepEqual(gym.normalizeTrainingSession(session),session,'Existing backups without segments retain their exact structure');
+});
+
+test('bands and timed sets do not receive load segments, and a paused pending set can be prepared without restarting clocks',()=>{
+ const segments=[{loadKg:20,reps:6},{loadKg:15,reps:4}],session=fresh();
+ const paused=gym.pauseTrainingSession(gym.startTrainingSetTimer(gym.startTrainingRest(session,90,now),30,now),now+1000);
+ const prepared=gym.setTrainingSetSegments(paused,0,'s1',segments);
+ assert.equal(prepared.pausedRestSeconds,paused.pausedRestSeconds);assert.equal(prepared.pausedSetSeconds,paused.pausedSetSeconds);assert.equal(prepared.activeStartedAt,null);
+ assert.deepEqual(gym.normalizeTrainingSession(prepared),prepared);
+ const timedIndex=session.exercises.findIndex(exercise=>exercise.variantId==='front-plank');
+ assert.equal(gym.setTrainingSetSegments(session,timedIndex,'s1',segments),session);
+ const bandDefinition={...structuredClone(gym.TRAINING_EXERCISES[0]),id:'plan-assisted-pullup',variants:[{id:'assisted-band',name:'Bandas'}]};
+ const band=fresh({routine:{id:'band-only',name:'Bandas',day:1,createdAt:now,exercises:[bandDefinition]}});
+ assert.equal(gym.setTrainingSetSegments(band,0,'s1',segments),band);
+ const forged=structuredClone(band);Object.assign(forged.exercises[0].sets[1],{loadKg:null,reps:10,segments});
+ assert.equal(gym.normalizeTrainingSession(forged),undefined);
+});
+
+test('future sets do not turn segmented work into a scalar prescription and explicit variant changes clear pending segments',()=>{
+ let previous=fresh({id:'segmented-history',day:2});previous=record(record(previous,0,'s0',{loadKg:10}),0,'s1',{loadKg:20});
+ previous=gym.setTrainingSetSegments(previous,0,'s2',[{loadKg:20,reps:6},{loadKg:15,reps:4}]);previous=gym.completeTrainingSet(previous,0,'s2',now+3000);
+ const snapshot=structuredClone(previous),next=fresh({id:'next-segments',day:2,sessions:{previous}});
+ assert.equal(next.exercises[0].sets.find(set=>set.id==='s1').loadKg,20);
+ assert.equal(next.exercises[0].sets.find(set=>set.id==='s2').loadKg,null,'A segmented last set is a reference, not an averaged or fallback load');
+ assert(next.exercises[0].sets.every(set=>!set.segments&&set.reps===null&&set.completedAt===null));
+ assert.deepEqual(previous,snapshot);
+ let pending=fresh({id:'pending-segments',day:2});pending=gym.setTrainingSetSegments(pending,0,'s1',[{loadKg:20,reps:6},{loadKg:15,reps:4}]);
+ pending=gym.changeTrainingVariant(pending,0,'barbell-bench-press',{previous});
+ assert(pending.exercises[0].sets.every(set=>!set.segments&&set.reps===null));
+ assert.deepEqual(gym.normalizeTrainingSession(pending),pending);
+});

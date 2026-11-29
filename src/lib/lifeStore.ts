@@ -68,7 +68,7 @@ function normalizedEntry(section: string, key: string, value: unknown): unknown 
     if (['gymDays','mealPrepDays'].includes(key)) { if (!weekdays(value)) throw new Error(`Días no válidos para ${key}.`); }
     else if (key === 'anchorMonday') { if (!date(value)) throw new Error('Fecha de referencia no válida.'); }
     else if (key === 'trainingPlanId') { if (typeof value !== 'string' || (value !== '' && !/^[a-zA-Z0-9_-]{1,120}$/.test(value))) throw new Error('Identificador de plan no válido.'); }
-    else if (['trainingPlanStartedOn','trainingPlanReviewedOn'].includes(key)) { if (value !== '' && !date(value)) throw new Error('Fecha del plan no válida.'); }
+    else if (['trainingPlanStartedOn','trainingPlanReviewedOn','trainingLegPressClarifiedThrough','trainingBenchPressClarifiedThrough','trainingBenchOneSideThrough','trainingBandAssistanceClarifiedThrough'].includes(key)) { if (value !== '' && !date(value)) throw new Error('Fecha del plan o aclaración no válida.'); }
     else if (key === 'trainingPlanReviewEnabled') { if (typeof value !== 'boolean') throw new Error('Preferencia de revisión no válida.'); }
     else if (key === 'trainingPlanReviewTime') { if (!time(value)) throw new Error('Hora de revisión del plan no válida.'); }
     else if (['preferredBedtime','defaultWake','schoolStart','cordobaArrival','recordingStart','mondayEveningStart','mondayEveningEnd','mondaySoloDeparture','mondaySoloArrival'].includes(key)) { if (!time(value)) throw new Error(`Hora no válida para ${key}.`); }

@@ -2,9 +2,27 @@
 
 Desde el bloque de entrenamiento de «Mi día» o la pestaña «Entrenar» se abre el gimnasio integrado. Incluye el plan original de cuatro semanas y tres rutinas, y permite crear rutinas propias.
 
+## Ciclo de cuatro días · versión 0.11.0
+
+Ajustes → Plan del mes ofrece una etapa nueva: martes superior A, jueves inferior A, viernes superior B y sábado inferior B. Se reservan 75 minutos; el lunes sin trabajo puede ofrecer una práctica opcional de 35 minutos. El primer ciclo de tres rutinas, el plan original y las rutinas personales permanecen disponibles. Los IDs del nuevo ciclo son independientes: la rotación A/B/C/D se basa sólo en sus sesiones con trabajo confirmado; el lunes opcional no la adelanta.
+
+Las dominadas con bandas usan repeticiones y una nota de color, marca y combinación, sin kilos de contrapeso. La máquina asistida mantiene su registro separado. Remo con pecho apoyado y búlgara tienen identidades nuevas y no heredan las cargas de poleas ni de prensa. Los descansos efectivos siguen en 120 segundos y S0 usa hasta 60; el usuario puede ampliarlos.
+
+### Aclaraciones personales, con originales conservados
+
+Ajustes permite confirmar por cuenta y hasta una fecha que los antiguos goblet eran prensa 45°, que un press anotado en máquina era banca, que sus discos se anotaban por un lado (vista ×2, sin barra), o que las dominadas se hacían con bandas. Son proyecciones de lectura: `gymSessions` no se reescribe. Los reportes y las referencias de próximas cargas usan una sola proyección, y los registros del nuevo ciclo quedan excluidos para evitar conversiones dobles. Las aclaraciones pueden desactivarse.
+
+Valores compuestos antiguos, como una carga escrita uniendo dos números, se conservan y se señalan. No se reconstruyen tramos ni repeticiones por inferencia. Su carga no se precarga ni entra en una curva de peso constante.
+
+### Cambiar de carga dentro de una serie
+
+«Cambiar peso dentro de esta serie» permite guardar de dos a cuatro tramos, cada uno con kg y repeticiones. El total se cuenta como una serie; el descanso empieza después de confirmarla completa. `segments` es opcional y las copias antiguas siguen siendo válidas. El volumen suma cada tramo, sin crear un peso promedio. Los tramos se conservan al recargar, exportar y sincronizar; la corrección del mismo día mantiene fechas y duración. Los días pasados siguen siendo de consulta.
+
+Actualizá todos los dispositivos a 0.11.0 antes de registrar esta etapa. Una APK antigua puede ocultar variantes, día 4 y tramos que no reconoce; su exportación no representa el historial completo. La nueva APK se instala encima de la anterior, con la misma firma y cuenta.
+
 ## Registrar una sesión
 
-### Plan mensual de dominadas y core
+### Primer ciclo mensual de dominadas y core · 0.10.0
 
 Desde Ajustes → Plan del mes se puede activar una etapa de cuatro semanas con tres sesiones principales (martes, jueves y sábado) y una cuarta práctica opcional. El plan original y las rutinas personales siguen en el selector. Activarlo cambia únicamente los ajustes del plan: no reemplaza sesiones, cargas ni notas.
 

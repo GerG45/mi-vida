@@ -1,6 +1,6 @@
 # Tutoriales de Entrenar
 
-Catálogo de los 21 ejercicios del plan original y sus 31 variantes. Cada enlace corresponde a una demostración concreta, no a una búsqueda. Identificador, título, autor y disponibilidad pública verificados con el endpoint oficial de YouTube oEmbed el **19 de octubre de 2026**. La disponibilidad puede cambiar por decisiones del autor o restricciones regionales.
+El catálogo conserva los 21 ejercicios y las variantes del plan original, y agrega demostraciones para los ciclos siguientes. Cada enlace corresponde a una demostración concreta, no a una búsqueda. Los vídeos originales se verificaron con el endpoint oficial de YouTube oEmbed el **19 de octubre de 2026**. Las incorporaciones y sus fuentes se detallan debajo. La disponibilidad puede cambiar por decisiones del autor o restricciones regionales.
 
 La aplicación conserva los vídeos en YouTube: no descarga, redistribuye ni inicia reproducciones automáticamente. Las miniaturas se cargan de forma diferida; las ilustraciones SVG originales incluidas en la aplicación están disponibles sin conexión. Los vídeos identificados como inglés son demostraciones visuales en ese idioma. Las ilustraciones son orientativas y no sustituyen el tutorial.
 
@@ -9,7 +9,7 @@ Las variantes tienen identificadores estables separados para no mezclar las carg
 | Ejercicio | Variante estable | Nombre | Tutorial | Autor | Idioma |
 | --- | --- | --- | --- | --- | --- |
 | d1-e1 | goblet | Sentadilla goblet | [Te explico como hacer SENTADILLA GOBLET con buena técnica](https://www.youtube.com/watch?v=tCQcDTZhZ4k) | Fitness with Pablo | Español |
-| d1-e1 | leg-press | Prensa | [Prensa de piernas (Leg Press) — Técnica perfecta, rango seguro y errores comunes](https://www.youtube.com/watch?v=WvLsUYH8v5g) | Ramona Gorraiz | Español |
+| d1-e1 | leg-press | Prensa 45° | [Prensa de piernas (Leg Press) — Técnica perfecta, rango seguro y errores comunes](https://www.youtube.com/watch?v=WvLsUYH8v5g) | Ramona Gorraiz | Español |
 | d1-e2 | romanian-dumbbell | Peso muerto rumano con mancuernas | [Dumbbell Romanian (RDL) Deadlift —TECHNIQUE for Beginners](https://www.youtube.com/watch?v=hQgFixeXdZo) | Mike — J2FIT Strength & Conditioning | Inglés |
 | d1-e3 | hip-thrust | Hip thrust | [How To: Hip Thrust](https://www.youtube.com/watch?v=SEdqd1n0cvg) | ScottHermanFitness | Inglés |
 | d1-e3 | glute-bridge | Puente de glúteos | [How To Do A Glute Bridge — The Right Way — Well+Good](https://www.youtube.com/watch?v=wPM8icPu6H8) | Well+Good | Inglés |
@@ -39,6 +39,22 @@ Las variantes tienen identificadores estables separados para no mezclar las carg
 | d3-e6 | dumbbell-overhead | Extensión sobre cabeza con mancuerna | [Extensión tríceps con mancuerna de pie por encima de la cabeza](https://www.youtube.com/watch?v=tBvA2q2WaPE) | Entrenamiento Sputnik | Español |
 | d3-e7 | pallof-press | Pallof press | [PRESS PALLOF: TODO LO QUE DEBES SABER SOBRE ESTE EJERCICIO](https://www.youtube.com/watch?v=cDo8Rt2BNDo) | Training Life | Español |
 | d3-e7 | side-plank | Plancha lateral | [Cómo hacer la Plancha Lateral](https://www.youtube.com/watch?v=zfiOU4yxLKo) | Gabriel Pieren - ES | Español |
+
+## Ciclos de dominadas y cuatro días
+
+La demostración de máquina asistida se agregó el **5 de noviembre de 2026** desde el enlace oficial de equipamiento de PureGym. Las cuatro incorporaciones del **29 de noviembre de 2026** usan demostraciones oficiales de PureGym, identificadas por variante; sus títulos en el catálogo describen el ejercicio en inglés.
+
+| Ejercicio | Variante estable | Nombre | Tutorial | Autor | Idioma |
+| --- | --- | --- | --- | --- | --- |
+| plan-assisted-pullup | assisted-machine | Dominada asistida en máquina | [Assisted Pull Up Machine](https://www.youtube.com/watch?v=wFj808u2HWU) | PureGym | Inglés |
+| plan-assisted-pullup | assisted-band | Dominadas con bandas | [Resistance Band Assisted Pull Up](https://www.youtube.com/watch?v=JpsiZGnlQ_4) | PureGym | Inglés |
+| d2-e1 | barbell-bench-press | Press de banca con barra | [Barbell Bench Press](https://www.youtube.com/watch?v=CjHIKDQ4RQo) | PureGym | Inglés |
+| cycle2-chest-supported-row | chest-supported-dumbbells | Remo con pecho apoyado | [Incline Row](https://www.youtube.com/watch?v=Nx0TzjgsI-0) | PureGym | Inglés |
+| cycle2-bulgarian | bulgarian-supported | Sentadilla búlgara con apoyo | [Bulgarian Split Squat](https://www.youtube.com/watch?v=TEXl2b3__S4) | PureGym | Inglés |
+
+Fuentes oficiales de las demostraciones: [banca con barra](https://www.puregym.com/exercises/chest/bench-press/barbell-bench-press/), [remo con pecho apoyado](https://www.puregym.com/exercises/back/rows/incline-row/) y [sentadilla búlgara](https://www.puregym.com/exercises/legs/quad-exercises/squats/bulgarian-split-squat/). La búlgara del ciclo permite un apoyo estable de una mano y empezar sin peso; el vídeo demuestra el patrón general. El usuario adapta recorrido y carga a su control.
+
+Las cuatro ilustraciones nuevas son SVG locales originales. Distinguen el banco plano y la barra, las bandas sin plataforma de máquina, el pecho sobre banco inclinado y el pie trasero elevado con apoyo de una mano. Bandas y máquina no comparten demostración ni equivalencias de kilos; la banca no reutiliza el tutorial de máquina.
 
 ## Mantenimiento
 

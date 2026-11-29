@@ -54,6 +54,10 @@ export type Settings = {
   trainingPlanReviewedOn: string;
   trainingPlanReviewEnabled: boolean;
   trainingPlanReviewTime: string;
+  trainingLegPressClarifiedThrough: string;
+  trainingBenchPressClarifiedThrough: string;
+  trainingBenchOneSideThrough: string;
+  trainingBandAssistanceClarifiedThrough: string;
   showerMin: number;
   danceTransport: 'pending' | 'me' | 'other';
   danceTravelMin: number;
@@ -174,6 +178,10 @@ export const defaults: Settings = {
   trainingPlanReviewedOn: '',
   trainingPlanReviewEnabled: true,
   trainingPlanReviewTime: '09:00',
+  trainingLegPressClarifiedThrough: '',
+  trainingBenchPressClarifiedThrough: '',
+  trainingBenchOneSideThrough: '',
+  trainingBandAssistanceClarifiedThrough: '',
   showerMin: 15,
   danceTransport: 'me',
   danceTravelMin: 30,
@@ -276,6 +284,7 @@ function normalize(input: Settings): Settings {
   s.trainingPlanId = typeof s.trainingPlanId === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(s.trainingPlanId) ? s.trainingPlanId : '';
   s.trainingPlanStartedOn = validDate(s.trainingPlanStartedOn) ? s.trainingPlanStartedOn : '';
   s.trainingPlanReviewedOn = validDate(s.trainingPlanReviewedOn) ? s.trainingPlanReviewedOn : '';
+  for(const key of ['trainingLegPressClarifiedThrough','trainingBenchPressClarifiedThrough','trainingBenchOneSideThrough','trainingBandAssistanceClarifiedThrough'] as const) s[key]=validDate(s[key])?s[key]:'';
   s.trainingPlanReviewEnabled = typeof s.trainingPlanReviewEnabled === 'boolean' ? s.trainingPlanReviewEnabled : defaults.trainingPlanReviewEnabled;
   s.trainingPlanReviewTime = formatTime(time(s.trainingPlanReviewTime,defaults.trainingPlanReviewTime));
   for (const key of ['schoolStart', 'cordobaArrival', 'recordingStart', 'defaultWake', 'preferredBedtime', 'mondayEveningStart', 'mondayEveningEnd', 'mondaySoloDeparture', 'mondaySoloArrival'] as const) s[key] = formatTime(time(s[key], defaults[key]));

@@ -25,7 +25,7 @@ También incluye una APK Android con despertador y recordatorios locales. Ver [i
 - Compras de súper en una sección independiente: productos, cantidades, categorías y checks, guardados por cuenta sin depender de la fecha explorada ni del meal prep.
 - Descanso en Android: dos avisos diarios, 45 minutos antes y a la hora propuesta para acostarte, adaptados al despertar siguiente. Conservan el sonido del despertador; usan el tono de recordatorio.
 - Entrenamiento de miércoles y viernes por la mañana, después del jardín. En Android, avisos de descansos y series cronometradas con la pantalla bloqueada y un aviso independiente al terminar el bloque previsto del gimnasio. Ver [horarios, permisos y prueba en el teléfono](docs/TRAINING.md).
-- Plan mensual opcional de dominadas asistidas y core: tres días principales, un cuarto corto, descansos efectivos de dos minutos y aviso mensual para revisar la próxima etapa. El historial y las rutinas originales se conservan.
+- Ciclo de cuatro días con dominadas, superior/inferior y lunes opcional, conservando las etapas anteriores. Correcciones personales de ejercicios/unidades, registro de cambios de peso dentro de una serie y reporte semanal con los tramos reales. Descansos de dos minutos y revisión mensual.
 
 La interfaz usa tipografías del dispositivo, colores cálidos y animaciones CSS breves. La preferencia del sistema de reducir movimiento desactiva las animaciones y transiciones. Los cambios visuales conservan las herramientas y los datos existentes.
 
